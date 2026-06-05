@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuralFlow – AI Automation SaaS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #05060a; --bg2: #0d0f18; --bg3: #111420;
+    --border: rgba(255,255,255,0.08); --border2: rgba(255,255,255,0.14);
+    --accent: #6C63FF; --accent2: #00D4AA; --accent3: #FF6B6B;
+    --text: #F0EEF8; --muted: #7a7a9a; --muted2: #4a4a6a;
+  }
+  html { scroll-behavior: smooth; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; line-height: 1.6; cursor: none; }
+
+  /* ===== CUSTOM CURSOR ===== */
+  #cursor-outer {
+    position: fixed; width: 36px; height: 36px; border: 2px solid var(--accent);
+    border-radius: 50%; pointer-events: none; z-index: 99999;
+    transform: translate(-50%,-50%); transition: width 0.3s, height 0.3s, border-color 0.3s, background 0.3s, opacity 0.3s;
+    mix-blend-mode: screen;
+  }
+  #cursor-inner {
+    position: fixed; width: 6px; height: 6px; background: var(--accent2);
+    border-radius: 50%; pointer-events: none; z-index: 99999;
+    transform: translate(-50%,-50%); transition: transform 0.1s;
+  }
+  #cursor-outer.clicking { width: 24px; height: 24px; background: rgba(108,99,255,0.2); }
+  #cursor-outer.hovering { width: 52px; height: 52px; border-color: var(--accent2); background: rgba(0,212,170,0.08); }
+
+  /* Click ripple canvas */
+  #ripple-canvas { position: fixed; top:0; left:0; width:100%; height:100%; pointer-events:none; z-index: 99998; }
+
+  /* ===== NAV ===== */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.2rem 4rem;
+    background: rgba(5,6,10,0.85); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    transform: translateY(0); transition: transform 0.3s;
+  }
+  .nav-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.4rem; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .nav-links { display: flex; gap: 2.5rem; list-style: none; }
+  .nav-links a { color: var(--muted); text-decoration: none; font-size: 0.9rem; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--text); }
+  .nav-cta { background: var(--accent); color: #fff; border: none; padding: 0.6rem 1.4rem; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 500; cursor: none; transition: all 0.2s; }
+  .nav-cta:hover { background: #5a52e0; transform: translateY(-1px); }
+
+  /* ===== 3D HERO ===== */
+  .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 8rem 2rem 4rem; position: relative; overflow: hidden; perspective: 1000px; }
+  .hero-glow { position: absolute; top: 20%; left: 50%; transform: translateX(-50%); width: 800px; height: 400px; background: radial-gradient(ellipse, rgba(108,99,255,0.18) 0%, transparent 70%); pointer-events: none; animation: glowPulse 4s ease-in-out infinite; }
+  .hero-glow2 { position: absolute; top: 50%; left: 20%; width: 400px; height: 400px; background: radial-gradient(ellipse, rgba(0,212,170,0.08) 0%, transparent 70%); pointer-events: none; animation: glowPulse 6s ease-in-out 2s infinite; }
+  @keyframes glowPulse { 0%,100%{opacity:1;transform:translateX(-50%) scale(1)} 50%{opacity:0.6;transform:translateX(-50%) scale(1.1)} }
+
+  /* 3D Floating orbs */
+  .orb { position: absolute; border-radius: 50%; pointer-events: none; }
+  .orb1 { width: 120px; height: 120px; background: radial-gradient(circle at 35% 35%, rgba(108,99,255,0.6), rgba(108,99,255,0.05)); top: 15%; right: 15%; animation: orbit3d 8s linear infinite; }
+  .orb2 { width: 80px; height: 80px; background: radial-gradient(circle at 35% 35%, rgba(0,212,170,0.5), rgba(0,212,170,0.05)); bottom: 25%; left: 12%; animation: orbit3d 12s linear 3s infinite reverse; }
+  .orb3 { width: 50px; height: 50px; background: radial-gradient(circle at 35% 35%, rgba(255,107,107,0.4), rgba(255,107,107,0.02)); top: 60%; right: 8%; animation: orbit3d 10s linear 1s infinite; }
+  @keyframes orbit3d {
+    0%   { transform: translate(0,0) rotateX(0deg) rotateY(0deg) scale(1); }
+    25%  { transform: translate(20px,-20px) rotateX(15deg) rotateY(10deg) scale(1.05); }
+    50%  { transform: translate(0,-35px) rotateX(0deg) rotateY(20deg) scale(0.95); }
+    75%  { transform: translate(-20px,-20px) rotateX(-15deg) rotateY(10deg) scale(1.05); }
+    100% { transform: translate(0,0) rotateX(0deg) rotateY(0deg) scale(1); }
+  }
+
+  /* Grid BG */
+  .grid-bg { position: fixed; top:0;left:0;right:0;bottom:0; background-image: linear-gradient(rgba(255,255,255,0.03) 1px,transparent 1px), linear-gradient(90deg,rgba(255,255,255,0.03) 1px,transparent 1px); background-size: 60px 60px; pointer-events: none; z-index: 0; }
+  body > *:not(.grid-bg):not(#cursor-outer):not(#cursor-inner):not(#ripple-canvas) { position: relative; z-index: 1; }
+
+  .badge { display: inline-flex; align-items: center; gap: 0.5rem; background: rgba(108,99,255,0.15); border: 1px solid rgba(108,99,255,0.35); color: #a89dff; padding: 0.4rem 1rem; border-radius: 100px; font-size: 0.8rem; font-weight: 500; margin-bottom: 2rem; animation: fadeUp 0.6s ease both; }
+  .badge-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent2); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  h1 { font-family: 'Syne', sans-serif; font-size: clamp(3rem, 6vw, 5.5rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; margin-bottom: 1.5rem; animation: fadeUp 0.7s ease 0.1s both; }
+  h1 .grad { background: linear-gradient(135deg, #a89dff 0%, #00D4AA 60%, #6C63FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero-sub { font-size: 1.15rem; color: var(--muted); max-width: 560px; margin: 0 auto 2.5rem; line-height: 1.75; font-weight: 300; animation: fadeUp 0.7s ease 0.2s both; }
+  .hero-btns { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; animation: fadeUp 0.7s ease 0.3s both; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #8B5CF6); color: #fff; border: none; padding: 0.85rem 2rem; border-radius: 10px; font-size: 1rem; font-weight: 500; cursor: none; transition: all 0.3s; font-family: 'DM Sans', sans-serif; transform-style: preserve-3d; }
+  .btn-primary:hover { transform: translateY(-4px) rotateX(8deg); box-shadow: 0 20px 40px rgba(108,99,255,0.5), 0 0 0 1px rgba(108,99,255,0.3); }
+  .btn-secondary { background: transparent; color: var(--text); border: 1px solid var(--border2); padding: 0.85rem 2rem; border-radius: 10px; font-size: 1rem; font-weight: 400; cursor: none; transition: all 0.3s; font-family: 'DM Sans', sans-serif; }
+  .btn-secondary:hover { background: var(--bg3); border-color: var(--muted2); transform: translateY(-2px); }
+  .hero-stats { display: flex; gap: 3rem; justify-content: center; margin-top: 4rem; padding-top: 3rem; border-top: 1px solid var(--border); animation: fadeUp 0.7s ease 0.4s both; }
+  .stat { text-align: center; }
+  .stat-num { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 700; background: linear-gradient(135deg, var(--text), var(--muted)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .stat-label { font-size: 0.8rem; color: var(--muted); margin-top: 0.25rem; }
+
+  /* LOGOS */
+  .logos-section { padding: 3rem 4rem; text-align: center; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .logos-label { font-size: 0.8rem; color: var(--muted2); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 2rem; }
+  .logos-row { display: flex; align-items: center; justify-content: center; gap: 3rem; flex-wrap: wrap; }
+  .logo-pill { background: var(--bg3); border: 1px solid var(--border); padding: 0.6rem 1.5rem; border-radius: 8px; font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; transition: all 0.3s; cursor: none; }
+  .logo-pill:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-3px) scale(1.05); box-shadow: 0 8px 20px rgba(108,99,255,0.2); }
+
+  /* FEATURES */
+  .section { padding: 7rem 4rem; max-width: 1200px; margin: 0 auto; }
+  .section-tag { font-size: 0.75rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent2); margin-bottom: 1rem; }
+  .section-h { font-family: 'Syne', sans-serif; font-size: clamp(2rem, 3.5vw, 3rem); font-weight: 700; line-height: 1.15; margin-bottom: 1rem; }
+  .section-sub { color: var(--muted); max-width: 500px; font-weight: 300; font-size: 1.05rem; margin-bottom: 4rem; }
+  .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; background: var(--border); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .feat-card { background: var(--bg2); padding: 2.5rem 2rem; transition: all 0.4s; transform-style: preserve-3d; cursor: none; }
+  .feat-card:hover { background: var(--bg3); transform: translateZ(12px) scale(1.02); box-shadow: 0 20px 40px rgba(0,0,0,0.3); z-index: 2; }
+  .feat-icon { width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; margin-bottom: 1.2rem; transition: transform 0.4s; }
+  .feat-card:hover .feat-icon { transform: rotateY(20deg) scale(1.2); }
+  .feat-card h3 { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 600; margin-bottom: 0.6rem; }
+  .feat-card p { font-size: 0.9rem; color: var(--muted); line-height: 1.65; font-weight: 300; }
+
+  /* HOW IT WORKS */
+  .how-section { padding: 7rem 4rem; background: var(--bg2); }
+  .how-inner { max-width: 1200px; margin: 0 auto; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; margin-top: 4rem; position: relative; }
+  .steps::before { content: ''; position: absolute; top: 28px; left: 10%; right: 10%; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), transparent); }
+  .step { text-align: center; position: relative; transition: transform 0.3s; }
+  .step:hover { transform: translateY(-8px); }
+  .step-num { width: 56px; height: 56px; border-radius: 50%; background: var(--bg3); border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; margin: 0 auto 1.5rem; color: var(--accent); transition: all 0.3s; }
+  .step:hover .step-num { background: var(--accent); color: #fff; border-color: var(--accent); transform: rotateY(360deg); box-shadow: 0 0 30px rgba(108,99,255,0.5); }
+  .step h4 { font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .step p { font-size: 0.85rem; color: var(--muted); font-weight: 300; }
+
+  /* PRICING */
+  .pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 3.5rem; }
+  .price-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 2.5rem; transition: all 0.4s; position: relative; transform-style: preserve-3d; }
+  .price-card:hover { border-color: var(--accent); transform: translateY(-12px) rotateX(3deg); box-shadow: 0 30px 60px rgba(108,99,255,0.2), 0 0 0 1px rgba(108,99,255,0.1); }
+  .price-card.popular { border-color: var(--accent); background: rgba(108,99,255,0.06); }
+  .popular-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #fff; font-size: 0.75rem; font-weight: 600; padding: 0.2rem 1rem; border-radius: 100px; font-family: 'Syne', sans-serif; white-space: nowrap; }
+  .price-tier { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 1rem; }
+  .price-num { font-family: 'Syne', sans-serif; font-size: 3rem; font-weight: 800; line-height: 1; margin-bottom: 0.25rem; }
+  .price-num span { font-size: 1rem; font-weight: 400; color: var(--muted); }
+  .price-desc { font-size: 0.85rem; color: var(--muted); margin-bottom: 2rem; font-weight: 300; }
+  .price-features { list-style: none; margin-bottom: 2rem; }
+  .price-features li { font-size: 0.88rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.6rem; color: var(--muted); }
+  .price-features li::before { content: '✓'; color: var(--accent2); font-weight: 700; font-size: 0.85rem; }
+  .price-features li:last-child { border-bottom: none; }
+  .price-btn { width: 100%; padding: 0.8rem; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 500; cursor: none; transition: all 0.3s; }
+  .price-btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border2); }
+  .price-btn-outline:hover { background: var(--bg3); transform: scale(1.02); }
+  .price-btn-filled { background: var(--accent); color: #fff; border: none; }
+  .price-btn-filled:hover { background: #5a52e0; transform: scale(1.02); box-shadow: 0 8px 25px rgba(108,99,255,0.4); }
+
+  /* TESTIMONIALS */
+  .testi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-top: 3.5rem; }
+  .testi-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 2rem; transition: all 0.4s; transform-style: preserve-3d; }
+  .testi-card:hover { transform: translateY(-8px) rotateX(2deg); box-shadow: 0 20px 40px rgba(0,0,0,0.3); border-color: var(--border2); }
+  .stars { color: #FFD700; font-size: 0.9rem; margin-bottom: 1rem; letter-spacing: 2px; }
+  .testi-text { font-size: 0.9rem; color: var(--muted); line-height: 1.7; margin-bottom: 1.5rem; font-style: italic; font-weight: 300; }
+  .testi-author { display: flex; align-items: center; gap: 0.75rem; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 600; font-family: 'Syne', sans-serif; }
+  .author-name { font-size: 0.88rem; font-weight: 500; }
+  .author-role { font-size: 0.78rem; color: var(--muted2); }
+
+  /* CTA SECTION */
+  .cta-section { padding: 8rem 4rem; text-align: center; background: var(--bg2); border-top: 1px solid var(--border); }
+  .cta-inner { max-width: 700px; margin: 0 auto; }
+  .cta-section h2 { font-family: 'Syne', sans-serif; font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 800; margin-bottom: 1.2rem; line-height: 1.1; }
+  .cta-section p { color: var(--muted); font-size: 1.05rem; margin-bottom: 2.5rem; font-weight: 300; }
+  .cta-input-row { display: flex; gap: 1rem; max-width: 460px; margin: 0 auto; }
+  .email-input { flex: 1; background: var(--bg3); border: 1px solid var(--border2); color: var(--text); padding: 0.8rem 1.2rem; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; transition: border 0.2s; cursor: none; }
+  .email-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(108,99,255,0.15); }
+  .email-input::placeholder { color: var(--muted2); }
+
+  /* FOOTER */
+  footer { padding: 3rem 4rem; border-top: 1px solid var(--border); }
+  .footer-main { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; }
+  .footer-logo { font-family: 'Syne', sans-serif; font-weight: 800; font-size: 1.2rem; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .footer-links { display: flex; gap: 2rem; list-style: none; }
+  .footer-links a { color: var(--muted2); text-decoration: none; font-size: 0.85rem; transition: color 0.2s; cursor: none; }
+  .footer-links a:hover { color: var(--muted); }
+  .footer-right { font-size: 0.8rem; color: var(--muted2); }
+  .footer-credit { text-align: center; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+  .footer-credit a { font-size: 0.82rem; color: var(--muted2); text-decoration: none; transition: all 0.3s; cursor: none; display: inline-flex; align-items: center; gap: 0.4rem; }
+  .footer-credit a:hover { color: var(--accent2); }
+  .credit-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); display: inline-block; animation: pulse 2s infinite; }
+
+  /* MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 10000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+  .modal-overlay.active { opacity: 1; pointer-events: all; }
+  .modal-box { background: var(--bg2); border: 1px solid var(--border2); border-radius: 20px; padding: 2.5rem; max-width: 480px; width: 90%; transform: scale(0.8) translateY(30px); transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1); position: relative; }
+  .modal-overlay.active .modal-box { transform: scale(1) translateY(0); }
+  .modal-close { position: absolute; top: 1rem; right: 1rem; background: transparent; border: 1px solid var(--border); color: var(--muted); width: 32px; height: 32px; border-radius: 50%; cursor: none; font-size: 1rem; transition: all 0.2s; display: flex; align-items: center; justify-content: center; }
+  .modal-close:hover { border-color: var(--accent3); color: var(--accent3); background: rgba(255,107,107,0.1); }
+  .modal-icon { font-size: 2.5rem; margin-bottom: 1rem; }
+  .modal-title { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 700; margin-bottom: 0.75rem; }
+  .modal-desc { font-size: 0.9rem; color: var(--muted); line-height: 1.7; margin-bottom: 2rem; font-weight: 300; }
+  .modal-input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); color: var(--text); padding: 0.8rem 1.2rem; border-radius: 8px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; outline: none; margin-bottom: 1rem; }
+  .modal-input:focus { border-color: var(--accent); }
+  .modal-btn { width: 100%; padding: 0.85rem; background: linear-gradient(135deg, var(--accent), #8B5CF6); color: #fff; border: none; border-radius: 10px; font-family: 'DM Sans', sans-serif; font-size: 1rem; font-weight: 500; cursor: none; transition: all 0.3s; }
+  .modal-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(108,99,255,0.4); }
+  .modal-note { font-size: 0.75rem; color: var(--muted2); text-align: center; margin-top: 0.75rem; }
+
+  /* SUCCESS TOAST */
+  .toast { position: fixed; bottom: 2rem; right: 2rem; background: var(--bg2); border: 1px solid var(--accent2); border-radius: 12px; padding: 1rem 1.5rem; display: flex; align-items: center; gap: 0.75rem; z-index: 20000; transform: translateY(100px); opacity: 0; transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast-icon { font-size: 1.2rem; }
+  .toast-text { font-size: 0.9rem; color: var(--text); }
+
+  /* SCROLL REVEAL */
+  .reveal { opacity: 0; transform: translateY(40px); transition: all 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94); }
+  .reveal.visible { opacity: 1; transform: translateY(0); }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+
+  @media(max-width:900px){
+    nav,footer{padding-left:1.5rem;padding-right:1.5rem;}
+    .nav-links{display:none;}
+    .section,.how-section,.cta-section{padding-left:1.5rem;padding-right:1.5rem;}
+    .features-grid,.pricing-grid,.testi-grid{grid-template-columns:1fr;}
+    .steps{grid-template-columns:1fr 1fr;}.steps::before{display:none;}
+    .hero-stats{gap:1.5rem;flex-wrap:wrap;}
+    .footer-main{flex-direction:column;gap:1.5rem;text-align:center;}
+    .cta-input-row{flex-direction:column;}
+  }
+</style>
+</head>
+<body>
+
+<!-- Custom Cursor -->
+<div id="cursor-outer"></div>
+<div id="cursor-inner"></div>
+<canvas id="ripple-canvas"></canvas>
+
+<div class="grid-bg"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">NeuralFlow</div>
+  <ul class="nav-links">
+    <li><a href="#features">Features</a></li>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#pricing">Pricing</a></li>
+    <li><a href="#testimonials">Reviews</a></li>
+  </ul>
+  <button class="nav-cta" onclick="openModal('trial')">Start Free Trial</button>
+</nav>
+
+<!-- 3D Orbs -->
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-glow2"></div>
+  <div class="badge"><span class="badge-dot"></span>Trusted by 12,000+ teams worldwide</div>
+  <h1>Automate Your Workflow<br>with <span class="grad">AI Intelligence</span></h1>
+  <p class="hero-sub">NeuralFlow connects your tools, learns your patterns, and handles the repetitive work — so your team focuses on what actually matters.</p>
+  <div class="hero-btns">
+    <button class="btn-primary" onclick="openModal('trial')">Start for Free — No Card Needed</button>
+    <button class="btn-secondary" onclick="openModal('demo')">▶ Watch 2-min Demo</button>
+  </div>
+  <div class="hero-stats">
+    <div class="stat"><div class="stat-num" data-count="12000">0</div><div class="stat-label">Active Teams</div></div>
+    <div class="stat"><div class="stat-num" data-count="98">0</div><div class="stat-label">Satisfaction Rate %</div></div>
+    <div class="stat"><div class="stat-num" data-count="40">0</div><div class="stat-label">Hrs Saved Per Month</div></div>
+    <div class="stat"><div class="stat-num" data-count="4.9" data-suffix="★">0</div><div class="stat-label">Average Rating</div></div>
+  </div>
+</section>
+
+<!-- LOGOS -->
+<div class="logos-section reveal">
+  <p class="logos-label">Integrates with your existing stack</p>
+  <div class="logos-row">
+    <div class="logo-pill">Slack</div><div class="logo-pill">Notion</div><div class="logo-pill">Salesforce</div>
+    <div class="logo-pill">HubSpot</div><div class="logo-pill">Zapier</div><div class="logo-pill">GitHub</div><div class="logo-pill">Stripe</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="section" id="features">
+  <p class="section-tag">Core Features</p>
+  <h2 class="section-h">Everything You Need to<br>Move Faster</h2>
+  <p class="section-sub">Powerful AI capabilities built for modern teams who want results, not complexity.</p>
+  <div class="features-grid reveal">
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(108,99,255,0.12)">🤖</div><h3>Smart Automation</h3><p>Build workflows with natural language. No code, no complex setup — just describe what you need and NeuralFlow does it.</p></div>
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(0,212,170,0.12)">📊</div><h3>Real-Time Analytics</h3><p>Track performance across every workflow. Spot bottlenecks instantly with AI-powered insights and visual dashboards.</p></div>
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(255,107,107,0.12)">🔗</div><h3>500+ Integrations</h3><p>Connect to every tool your team already uses. One-click setup with enterprise-grade security and reliability.</p></div>
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(255,200,50,0.1)">⚡</div><h3>Instant Triggers</h3><p>React to events in real time. Schedule workflows, respond to webhooks, or trigger on any data condition.</p></div>
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(108,99,255,0.12)">🔒</div><h3>Enterprise Security</h3><p>SOC 2 Type II certified. End-to-end encryption, SSO, audit logs, and fine-grained permissions built in.</p></div>
+    <div class="feat-card"><div class="feat-icon" style="background:rgba(0,212,170,0.12)">🎯</div><h3>AI Suggestions</h3><p>NeuralFlow learns how your team works and proactively suggests optimizations before you even notice the problem.</p></div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<div class="how-section" id="how">
+  <div class="how-inner">
+    <p class="section-tag">How It Works</p>
+    <h2 class="section-h">Up and Running in Minutes</h2>
+    <p class="section-sub">Four simple steps to transform your team's productivity forever.</p>
+    <div class="steps reveal">
+      <div class="step"><div class="step-num">01</div><h4>Connect Your Tools</h4><p>Link your existing apps in seconds. No technical knowledge needed.</p></div>
+      <div class="step"><div class="step-num">02</div><h4>Describe Your Flow</h4><p>Tell NeuralFlow what you want to automate in plain English.</p></div>
+      <div class="step"><div class="step-num">03</div><h4>AI Builds It</h4><p>Our AI creates the workflow, tests it, and optimizes it automatically.</p></div>
+      <div class="step"><div class="step-num">04</div><h4>Watch It Run</h4><p>Sit back as NeuralFlow handles the work 24/7, every day.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- PRICING -->
+<section class="section" id="pricing">
+  <p class="section-tag">Simple Pricing</p>
+  <h2 class="section-h">Start Free, Scale as You Grow</h2>
+  <p class="section-sub">No hidden fees. No contracts. Cancel anytime.</p>
+  <div class="pricing-grid reveal">
+    <div class="price-card">
+      <p class="price-tier">Starter</p>
+      <div class="price-num">$0<span>/month</span></div>
+      <p class="price-desc">Perfect for individuals and small projects</p>
+      <ul class="price-features"><li>5 active workflows</li><li>1,000 tasks/month</li><li>10 app integrations</li><li>Community support</li></ul>
+      <button class="price-btn price-btn-outline" onclick="openModal('starter')">Get Started Free</button>
+    </div>
+    <div class="price-card popular">
+      <div class="popular-badge">Most Popular</div>
+      <p class="price-tier">Pro</p>
+      <div class="price-num">$49<span>/month</span></div>
+      <p class="price-desc">For growing teams who need more power</p>
+      <ul class="price-features"><li>Unlimited workflows</li><li>50,000 tasks/month</li><li>500+ integrations</li><li>AI Suggestions</li><li>Priority support</li></ul>
+      <button class="price-btn price-btn-filled" onclick="openModal('pro')">Start 14-Day Trial</button>
+    </div>
+    <div class="price-card">
+      <p class="price-tier">Enterprise</p>
+      <div class="price-num">$199<span>/month</span></div>
+      <p class="price-desc">For large teams with advanced needs</p>
+      <ul class="price-features"><li>Everything in Pro</li><li>Unlimited tasks</li><li>Custom integrations</li><li>SSO & Audit logs</li><li>Dedicated manager</li></ul>
+      <button class="price-btn price-btn-outline" onclick="openModal('enterprise')">Contact Sales</button>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="section" id="testimonials">
+  <p class="section-tag">Customer Stories</p>
+  <h2 class="section-h">Loved by Teams Everywhere</h2>
+  <p class="section-sub">Real results from real teams who switched to NeuralFlow.</p>
+  <div class="testi-grid reveal">
+    <div class="testi-card"><div class="stars">★★★★★</div><p class="testi-text">"We eliminated 30+ hours of manual work per week in our first month. The ROI is insane. NeuralFlow paid for itself on day three."</p><div class="testi-author"><div class="avatar" style="background:rgba(108,99,255,0.2);color:#a89dff;">SR</div><div><div class="author-name">Sarah Rahman</div><div class="author-role">Head of Operations, TechCorp</div></div></div></div>
+    <div class="testi-card"><div class="stars">★★★★★</div><p class="testi-text">"As a non-technical founder, I was skeptical. Within an hour I had 5 automations running. It literally feels like magic."</p><div class="testi-author"><div class="avatar" style="background:rgba(0,212,170,0.15);color:#00D4AA;">MK</div><div><div class="author-name">Mike Chen</div><div class="author-role">CEO, Launchpad Studio</div></div></div></div>
+    <div class="testi-card"><div class="stars">★★★★★</div><p class="testi-text">"Switched from Zapier and never looked back. The AI suggestions alone save us hours every week. Customer support is exceptional."</p><div class="testi-author"><div class="avatar" style="background:rgba(255,107,107,0.15);color:#ff9f9f;">PL</div><div><div class="author-name">Priya Lawson</div><div class="author-role">Product Manager, Growthly</div></div></div></div>
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="cta-section">
+  <div class="cta-inner">
+    <h2>Ready to <span style="background:linear-gradient(135deg,#a89dff,#00D4AA);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">Automate</span><br>Your Business?</h2>
+    <p>Join 12,000+ teams saving 40+ hours every month. Start free, no credit card required.</p>
+    <div class="cta-input-row">
+      <input type="email" class="email-input" id="cta-email" placeholder="Enter your work email">
+      <button class="btn-primary" onclick="handleCTASubmit()">Get Started Free</button>
+    </div>
+    <p style="font-size:0.78rem;color:var(--muted2);margin-top:1rem;">14-day free trial · No card required · Cancel anytime</p>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-main">
+    <div class="footer-logo">NeuralFlow</div>
+    <ul class="footer-links">
+      <li><a href="#">Privacy</a></li><li><a href="#">Terms</a></li><li><a href="#">Docs</a></li><li><a href="#">Blog</a></li><li><a href="#">Contact</a></li>
+    </ul>
+    <div class="footer-right">© 2025 NeuralFlow Inc.</div>
+  </div>
+  <div class="footer-credit">
+    <a href="#"><span class="credit-dot"></span> Developed by Sheraz Akbar &nbsp;·&nbsp; Premium Web Design &amp; Development</a>
+  </div>
+</footer>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-trial" onclick="closeModalOutside(event,'modal-trial')">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('modal-trial')">✕</button>
+    <div class="modal-icon">🚀</div>
+    <div class="modal-title">Start Your Free Trial</div>
+    <div class="modal-desc">Join 12,000+ teams. No credit card required. Full access for 14 days, then choose your plan.</div>
+    <input class="modal-input" type="text" placeholder="Your full name">
+    <input class="modal-input" type="email" placeholder="Work email address">
+    <input class="modal-input" type="text" placeholder="Company name">
+    <button class="modal-btn" onclick="submitModal('modal-trial','🎉 Trial started! Check your email.')">Create Free Account</button>
+    <p class="modal-note">By signing up you agree to our Terms &amp; Privacy Policy</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-demo" onclick="closeModalOutside(event,'modal-demo')">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('modal-demo')">✕</button>
+    <div class="modal-icon">🎬</div>
+    <div class="modal-title">Watch the Demo</div>
+    <div class="modal-desc">See NeuralFlow in action — how real teams automate their workflows in minutes.</div>
+    <div style="background:var(--bg3);border-radius:12px;padding:2rem;text-align:center;margin-bottom:1.5rem;border:1px solid var(--border2);">
+      <div style="font-size:3rem;margin-bottom:0.5rem;">▶</div>
+      <div style="font-size:0.85rem;color:var(--muted);">NeuralFlow — 2-min product walkthrough</div>
+    </div>
+    <button class="modal-btn" onclick="submitModal('modal-demo','📧 Full demo link sent to your email!')">Send Me the Full Demo</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-starter" onclick="closeModalOutside(event,'modal-starter')">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('modal-starter')">✕</button>
+    <div class="modal-icon">✨</div>
+    <div class="modal-title">Get Started Free</div>
+    <div class="modal-desc">The Starter plan is completely free, forever. No credit card needed — ever.</div>
+    <input class="modal-input" type="email" placeholder="Enter your email">
+    <button class="modal-btn" onclick="submitModal('modal-starter','✅ Account created! Welcome to NeuralFlow.')">Create Free Account</button>
+    <p class="modal-note">Free forever · No credit card · 5 workflows included</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-pro" onclick="closeModalOutside(event,'modal-pro')">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('modal-pro')">✕</button>
+    <div class="modal-icon">⚡</div>
+    <div class="modal-title">Start Pro — 14 Days Free</div>
+    <div class="modal-desc">Full Pro access for 14 days. Cancel anytime. No charge until your trial ends.</div>
+    <input class="modal-input" type="text" placeholder="Full name">
+    <input class="modal-input" type="email" placeholder="Work email">
+    <input class="modal-input" type="text" placeholder="Credit card (billed after trial)">
+    <button class="modal-btn" onclick="submitModal('modal-pro','🚀 Pro trial activated! Check your inbox.')">Start 14-Day Free Trial</button>
+    <p class="modal-note">$49/mo after trial · Cancel anytime · No penalty</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-enterprise" onclick="closeModalOutside(event,'modal-enterprise')">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeModal('modal-enterprise')">✕</button>
+    <div class="modal-icon">🏢</div>
+    <div class="modal-title">Contact Enterprise Sales</div>
+    <div class="modal-desc">Our enterprise team will reach out within 24 hours to discuss your specific requirements.</div>
+    <input class="modal-input" type="text" placeholder="Full name">
+    <input class="modal-input" type="email" placeholder="Work email">
+    <input class="modal-input" type="text" placeholder="Company &amp; team size">
+    <textarea class="modal-input" rows="3" placeholder="Tell us about your needs..." style="resize:none;"></textarea>
+    <button class="modal-btn" onclick="submitModal('modal-enterprise','📞 Sales team will contact you within 24hrs!')">Send Message</button>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"><span class="toast-icon">✅</span><span class="toast-text" id="toast-text">Done!</span></div>
+
+<script>
+// ===== CUSTOM CURSOR =====
+const cursorOuter = document.getElementById('cursor-outer');
+const cursorInner = document.getElementById('cursor-inner');
+let mouseX = 0, mouseY = 0, outerX = 0, outerY = 0;
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX; mouseY = e.clientY;
+  cursorInner.style.left = mouseX + 'px';
+  cursorInner.style.top = mouseY + 'px';
+});
+function animateCursor() {
+  outerX += (mouseX - outerX) * 0.12;
+  outerY += (mouseY - outerY) * 0.12;
+  cursorOuter.style.left = outerX + 'px';
+  cursorOuter.style.top = outerY + 'px';
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+document.querySelectorAll('a,button,input,.feat-card,.price-card,.testi-card,.logo-pill').forEach(el => {
+  el.addEventListener('mouseenter', () => cursorOuter.classList.add('hovering'));
+  el.addEventListener('mouseleave', () => cursorOuter.classList.remove('hovering'));
+});
+document.addEventListener('mousedown', () => { cursorOuter.classList.add('clicking'); cursorInner.style.transform = 'translate(-50%,-50%) scale(0.5)'; });
+document.addEventListener('mouseup', () => { cursorOuter.classList.remove('clicking'); cursorInner.style.transform = 'translate(-50%,-50%) scale(1)'; });
+
+// ===== RIPPLE CLICK EFFECT =====
+const canvas = document.getElementById('ripple-canvas');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; });
+const ripples = [];
+document.addEventListener('click', e => {
+  ripples.push({ x: e.clientX, y: e.clientY, r: 0, maxR: 80, alpha: 1 });
+  // Particle burst
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * 2 / 8) * i;
+    ripples.push({ x: e.clientX, y: e.clientY, px: Math.cos(angle) * 60, py: Math.sin(angle) * 60, pr: 0, alpha: 1, particle: true });
+  }
+});
+function drawRipples() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (let i = ripples.length - 1; i >= 0; i--) {
+    const r = ripples[i];
+    if (r.particle) {
+      r.pr += 1; r.alpha -= 0.04;
+      ctx.beginPath();
+      ctx.arc(r.x + r.px * (r.pr / 60), r.y + r.py * (r.pr / 60), 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(108,99,255,${r.alpha})`;
+      ctx.fill();
+    } else {
+      r.r += 3; r.alpha = Math.max(0, 1 - r.r / r.maxR);
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(0,212,170,${r.alpha * 0.8})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, r.r * 0.5, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(108,99,255,${r.alpha * 0.5})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    if (r.alpha <= 0) ripples.splice(i, 1);
+  }
+  requestAnimationFrame(drawRipples);
+}
+drawRipples();
+
+// ===== SCROLL REVEAL =====
+const reveals = document.querySelectorAll('.reveal');
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach((e, i) => { if (e.isIntersecting) { setTimeout(() => e.target.classList.add('visible'), i * 100); } });
+}, { threshold: 0.1 });
+reveals.forEach(el => observer.observe(el));
+
+// ===== COUNT UP =====
+function countUp(el) {
+  const target = parseFloat(el.dataset.count);
+  const suffix = el.dataset.suffix || (target >= 100 ? '+' : target >= 10 ? '%' : '');
+  const isFloat = target % 1 !== 0;
+  let current = 0; const duration = 2000; const step = target / (duration / 16);
+  const timer = setInterval(() => {
+    current += step;
+    if (current >= target) { current = target; clearInterval(timer); }
+    el.textContent = (isFloat ? current.toFixed(1) : Math.floor(current).toLocaleString()) + suffix;
+  }, 16);
+}
+const statsObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) { document.querySelectorAll('[data-count]').forEach(countUp); statsObserver.disconnect(); } });
+}, { threshold: 0.5 });
+const statsEl = document.querySelector('.hero-stats');
+if (statsEl) statsObserver.observe(statsEl);
+
+// ===== 3D TILT ON CARDS =====
+document.querySelectorAll('.price-card,.testi-card,.feat-card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    card.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateZ(10px)`;
+  });
+  card.addEventListener('mouseleave', () => { card.style.transform = ''; });
+});
+
+// ===== MODALS =====
+function openModal(id) {
+  const m = document.getElementById('modal-' + id);
+  if (m) { m.classList.add('active'); document.body.style.overflow = 'hidden'; }
+}
+function closeModal(id) {
+  const m = document.getElementById(id);
+  if (m) { m.classList.remove('active'); document.body.style.overflow = ''; }
+}
+function closeModalOutside(e, id) { if (e.target.id === id) closeModal(id); }
+function submitModal(id, msg) {
+  closeModal(id);
+  showToast(msg);
+}
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+function handleCTASubmit() {
+  const email = document.getElementById('cta-email').value;
+  if (!email || !email.includes('@')) { showToast('⚠️ Please enter a valid email address.'); return; }
+  showToast('🚀 Account created! Check your inbox, ' + email);
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach(m => { m.classList.remove('active'); document.body.style.overflow = ''; }); });
+</script>
+</body>
+</html>
